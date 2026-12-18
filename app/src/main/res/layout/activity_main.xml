@@ -18,7 +18,7 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingBottom="12dp">
+            android:paddingBottom="14dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -31,7 +31,7 @@
                     android:layout_height="wrap_content"
                     android:text="NavWatch Bridge"
                     android:textColor="@color/text_primary"
-                    android:textSize="24sp"
+                    android:textSize="25sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -39,8 +39,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="Google Maps → Huawei Watch Fit 4 Pro"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:textColor="@color/brand_accent"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -57,28 +58,29 @@
             android:layout_marginBottom="14dp"
             app:cardBackgroundColor="@color/watch_bezel"
             app:cardCornerRadius="24dp"
-            app:cardElevation="4dp"
-            app:strokeWidth="0dp">
+            app:cardElevation="6dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1.5dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="14dp">
+                android:padding="16dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingBottom="10dp">
+                    android:paddingBottom="12dp">
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="XEM TRƯỚC MÀN HÌNH ĐỒNG HỒ"
-                        android:textColor="#94A3B8"
+                        android:textColor="@color/text_secondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
@@ -90,20 +92,20 @@
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="4dp"
                         android:text="Đang chờ Google Maps"
-                        android:textColor="#38BDF8"
+                        android:textColor="@color/brand_accent"
                         android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
                 <!-- Inner AMOLED Watch Screen Mockup -->
                 <com.google.android.material.card.MaterialCardView
-                    android:layout_width="220dp"
+                    android:layout_width="230dp"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
                     app:cardBackgroundColor="@color/watch_screen"
-                    app:cardCornerRadius="26dp"
+                    app:cardCornerRadius="28dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="#334155"
+                    app:strokeColor="#475569"
                     app:strokeWidth="2dp">
 
                     <LinearLayout
@@ -111,15 +113,15 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_horizontal"
                         android:orientation="vertical"
-                        android:padding="18dp">
+                        android:padding="20dp">
 
                         <TextView
                             android:id="@+id/tvWatchArrow"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="↱"
-                            android:textColor="#38BDF8"
-                            android:textSize="44sp"
+                            android:textColor="@color/brand_accent"
+                            android:textSize="48sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -128,8 +130,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="Sẵn sàng chỉ đường"
-                            android:textColor="#FFFFFF"
-                            android:textSize="19sp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="20sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -140,7 +142,7 @@
                             android:gravity="center"
                             android:maxLines="2"
                             android:text="Bật Google Maps để đồng bộ sang Watch Fit 4 Pro"
-                            android:textColor="#CBD5E1"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
 
                         <TextView
@@ -149,7 +151,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:text="⏱ Chờ dữ liệu tuyến đường"
-                            android:textColor="#34D399"
+                            android:textColor="@color/status_ok_fg"
                             android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -159,7 +161,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="16dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
@@ -169,8 +171,13 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
+                        android:backgroundTint="@color/btn_tonal_bg"
                         android:text="Gửi thử 1 tin"
-                        android:textSize="12sp" />
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:strokeColor="@color/card_stroke"
+                        app:strokeWidth="1dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnTestRoute"
@@ -178,10 +185,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
-                        android:backgroundTint="@color/brand_primary"
+                        android:backgroundTint="@color/brand_accent"
                         android:text="Mô phỏng lộ trình"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
+                        android:textColor="#04121D"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
@@ -189,10 +197,12 @@
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:text="Mở Google Maps"
-                    android:textColor="#E2E8F0"
-                    app:strokeColor="#475569" />
+                    android:textColor="@color/text_primary"
+                    android:textStyle="bold"
+                    app:strokeColor="#64748B"
+                    app:strokeWidth="1.5dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -203,9 +213,9 @@
             android:layout_marginBottom="14dp"
             app:cardBackgroundColor="@color/card_bg"
             app:cardCornerRadius="18dp"
-            app:cardElevation="1dp"
-            app:strokeColor="#E2E8F0"
-            app:strokeWidth="1dp">
+            app:cardElevation="2dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1.5dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -249,7 +259,8 @@
                             android:layout_height="wrap_content"
                             android:text="Chưa cấp quyền"
                             android:textColor="@color/status_warn_fg"
-                            android:textSize="12sp" />
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -257,7 +268,12 @@
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Cấp quyền" />
+                        android:backgroundTint="@color/btn_tonal_bg"
+                        android:text="Cấp quyền"
+                        android:textColor="@color/brand_accent"
+                        android:textStyle="bold"
+                        app:strokeColor="@color/card_stroke"
+                        app:strokeWidth="1dp" />
                 </LinearLayout>
 
                 <!-- Post Notification Permission -->
@@ -288,7 +304,8 @@
                             android:layout_height="wrap_content"
                             android:text="Chưa cấp quyền"
                             android:textColor="@color/status_warn_fg"
-                            android:textSize="12sp" />
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -296,7 +313,12 @@
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Cho phép" />
+                        android:backgroundTint="@color/btn_tonal_bg"
+                        android:text="Cho phép"
+                        android:textColor="@color/brand_accent"
+                        android:textStyle="bold"
+                        app:strokeColor="@color/card_stroke"
+                        app:strokeWidth="1dp" />
                 </LinearLayout>
 
                 <!-- Battery Optimization -->
@@ -335,14 +357,16 @@
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tối ưu pin" />
+                        android:text="Tối ưu pin"
+                        android:textColor="@color/text_primary"
+                        app:strokeColor="#64748B" />
                 </LinearLayout>
 
                 <!-- Restricted Settings & Live Diagnostics -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="14dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
@@ -352,8 +376,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
+                        android:backgroundTint="@color/brand_primary_dark"
                         android:text="Quét Google Maps"
-                        android:textSize="12sp" />
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAppDetails"
@@ -363,14 +390,16 @@
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:text="Mở Thông tin App"
-                        android:textSize="12sp" />
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        app:strokeColor="#64748B" />
                 </LinearLayout>
 
                 <TextView
                     android:id="@+id/tvServiceBindStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
                     android:text="Trạng thái dịch vụ: Đang kiểm tra..."
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp"
@@ -380,19 +409,19 @@
                     android:id="@+id/tvDiagnostics"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:background="#F1F5F9"
+                    android:layout_marginTop="6dp"
+                    android:background="@color/code_bg"
                     android:fontFamily="monospace"
-                    android:padding="10dp"
+                    android:padding="12dp"
                     android:text="Chưa nhận sự kiện nào từ Google Maps."
-                    android:textColor="@color/text_secondary"
+                    android:textColor="@color/brand_accent"
                     android:textSize="11sp" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:lineSpacingExtra="2dp"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="3dp"
                     android:text="Mẹo nếu chưa nhận Google Maps:\n• Phải bấm 'Bắt đầu' (Start) dẫn đường trên Google Maps.\n• Kiểm tra Cài đặt → Ứng dụng → Google Maps → Thông báo phải ĐANG BẬT.\n• Trên Android 13–15, nếu mục 'Đọc thông báo' bị mờ không gạt được: bấm 'Mở Thông tin App' → dấu ⋮ góc trên phải → 'Cho phép cài đặt bị hạn chế'."
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
@@ -406,9 +435,9 @@
             android:layout_marginBottom="14dp"
             app:cardBackgroundColor="@color/card_bg"
             app:cardCornerRadius="18dp"
-            app:cardElevation="1dp"
-            app:strokeColor="#E2E8F0"
-            app:strokeWidth="1dp">
+            app:cardElevation="2dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1.5dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -435,6 +464,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Thông minh (khuyên dùng): báo khi đổi hướng và qua mốc 500m / 200m / 100m / 50m"
+                        android:textColor="@color/text_primary"
                         android:textSize="13sp" />
 
                     <com.google.android.material.radiobutton.MaterialRadioButton
@@ -442,6 +472,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Định kỳ theo số giây (khi muốn cập nhật liên tục hơn)"
+                        android:textColor="@color/text_primary"
                         android:textSize="13sp" />
                 </RadioGroup>
 
@@ -451,8 +482,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="Chu kỳ tối thiểu giữa 2 lần báo: 8 giây"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:textColor="@color/brand_accent"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
                 <com.google.android.material.slider.Slider
                     android:id="@+id/sliderInterval"
@@ -461,7 +493,10 @@
                     android:stepSize="1"
                     android:value="8"
                     android:valueFrom="3"
-                    android:valueTo="30" />
+                    android:valueTo="30"
+                    app:thumbColor="@color/brand_accent"
+                    app:trackColorActive="@color/brand_accent"
+                    app:trackColorInactive="@color/card_stroke" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchWakeWatch"
@@ -469,6 +504,7 @@
                     android:layout_height="wrap_content"
                     android:checked="true"
                     android:text="Đánh thức màn hình &amp; rung đồng hồ mỗi lần có hướng rẽ mới"
+                    android:textColor="@color/text_primary"
                     android:textSize="13sp" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -478,6 +514,7 @@
                     android:layout_marginTop="4dp"
                     android:checked="true"
                     android:text="Hiển thị thời gian còn lại (ETA) trên đồng hồ"
+                    android:textColor="@color/text_primary"
                     android:textSize="13sp" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -487,6 +524,7 @@
                     android:layout_marginTop="4dp"
                     android:checked="true"
                     android:text="Tự xóa thông báo khi kết thúc dẫn đường"
+                    android:textColor="@color/text_primary"
                     android:textSize="13sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -496,11 +534,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
-            app:cardBackgroundColor="#EFF6FF"
+            app:cardBackgroundColor="@color/guide_bg"
             app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
-            app:strokeColor="#BFDBFE"
-            app:strokeWidth="1dp">
+            app:strokeColor="@color/guide_stroke"
+            app:strokeWidth="1.5dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -512,7 +550,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="3. Thiết lập trên Huawei Health (bắt buộc)"
-                    android:textColor="#1E3A8A"
+                    android:textColor="@color/guide_title"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -522,7 +560,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="4dp"
                     android:text="1. Mở ứng dụng Huawei Health → Thiết bị → chọn Watch Fit 4 Pro.\n2. Vào mục Thông báo (Notifications) → Bật cho ứng dụng NavWatch Bridge.\n3. (Khuyên dùng) Tắt thông báo của Google Maps trong Huawei Health để đồng hồ không bị nhận trùng 2 lần.\n4. Bấm nút 'Gửi thử 1 tin' ở trên để kiểm tra Watch Fit 4 Pro đã rung và hiển thị chỉ đường chưa."
-                    android:textColor="#1E40AF"
+                    android:textColor="@color/guide_text"
                     android:textSize="13sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -534,9 +572,9 @@
             android:layout_marginBottom="20dp"
             app:cardBackgroundColor="@color/card_bg"
             app:cardCornerRadius="18dp"
-            app:cardElevation="1dp"
-            app:strokeColor="#E2E8F0"
-            app:strokeWidth="1dp">
+            app:cardElevation="2dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1.5dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -564,7 +602,9 @@
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Xóa log" />
+                        android:text="Xóa log"
+                        android:textColor="@color/brand_accent"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <TextView
@@ -572,8 +612,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
+                    android:background="@color/code_bg"
                     android:fontFamily="monospace"
                     android:lineSpacingExtra="3dp"
+                    android:padding="12dp"
                     android:text="Chưa có thông báo nào được gửi."
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
