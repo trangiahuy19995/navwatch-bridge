@@ -2,20 +2,22 @@ package com.navwatch.bridge.model
 
 enum class ManeuverDirection(
     val arrow: String,
-    val labelVi: String
+    val emoji: String,
+    val labelVi: String,
+    val actionUpper: String
 ) {
-    TURN_RIGHT("↱", "Rẽ phải"),
-    TURN_LEFT("↰", "Rẽ trái"),
-    SLIGHT_RIGHT("↗", "Chếch phải"),
-    SLIGHT_LEFT("↖", "Chếch trái"),
-    SHARP_RIGHT("↪", "Ngoặt gấp phải"),
-    SHARP_LEFT("↩", "Ngoặt gấp trái"),
-    U_TURN("↺", "Quay đầu"),
-    ROUNDABOUT("⟳", "Vào vòng xuyến"),
-    MERGE_EXIT("⑂", "Nhập làn / Lối ra"),
-    ARRIVE("🏁", "Sắp đến nơi"),
-    STRAIGHT("↑", "Đi thẳng"),
-    UNKNOWN("🧭", "Chỉ đường")
+    TURN_RIGHT("↱", "➡️", "Rẽ phải", "RẼ PHẢI"),
+    TURN_LEFT("↰", "⬅️", "Rẽ trái", "RẼ TRÁI"),
+    SLIGHT_RIGHT("↗", "↗️", "Chếch phải", "CHẾCH PHẢI"),
+    SLIGHT_LEFT("↖", "↖️", "Chếch trái", "CHẾCH TRÁI"),
+    SHARP_RIGHT("↪", "↪️", "Ngoặt gấp phải", "NGOẶT GẤP PHẢI"),
+    SHARP_LEFT("↩", "↩️", "Ngoặt gấp trái", "NGOẶT GẤP TRÁI"),
+    U_TURN("↺", "🔄", "Quay đầu", "QUAY ĐẦU"),
+    ROUNDABOUT("⟳", "🔁", "Vào vòng xuyến", "VÒNG XUYẾN"),
+    MERGE_EXIT("⑂", "🔀", "Nhập làn / Lối ra", "LỐI RA / NHẬP LÀN"),
+    ARRIVE("🏁", "🏁", "Sắp đến nơi", "SẮP ĐẾN NƠI"),
+    STRAIGHT("↑", "⬆️", "Đi thẳng", "ĐI THẲNG"),
+    UNKNOWN("🧭", "🧭", "Chỉ đường", "CHỈ ĐƯỜNG")
 }
 
 enum class RelayMode {
@@ -30,7 +32,8 @@ data class NavigationInstruction(
     val primaryText: String,
     val etaText: String,
     val rawSummary: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val roundaboutExit: Int? = null
 ) {
     fun maneuverKey(): String {
         val normalizedPrimary = primaryText
@@ -38,23 +41,38 @@ data class NavigationInstruction(
             .replace(Regex("\\d+(?:[.,]\\d+)?\\s*(km|m|mét|mi|ft)\\b"), "")
             .replace(Regex("\\s+"), " ")
             .trim()
-        return "${direction.name}|$normalizedPrimary"
+        return "${direction.name}|${roundaboutExit ?: ""}|$normalizedPrimary"
     }
 
     fun formatWatchTitle(): String {
-        return if (distanceText.isNotBlank()) {
-            "${direction.arrow} $distanceText • ${direction.labelVi}"
+        val actionLabel = if (direction == ManeuverDirection.ROUNDABOUT && roundaboutExit != null) {
+            "${direction.actionUpper} (Lối ra $roundaboutExit)"
         } else {
-            "${direction.arrow} ${direction.labelVi}"
+            direction.actionUpper
+        }
+
+        val isImminentTurn = distanceMeters != null &&
+            distanceMeters <= 60 &&
+            direction != ManeuverDirection.STRAIGHT &&
+            direction != ManeuverDirection.UNKNOWN
+
+        return when {
+            isImminentTurn && distanceText.isNotBlank() ->
+                "⚠️ ${direction.emoji} $actionLabel NGAY ($distanceText)"
+            distanceText.isNotBlank() ->
+                "${direction.emoji} $actionLabel • $distanceText"
+            else ->
+                "${direction.emoji} $actionLabel"
         }
     }
 
     fun formatWatchBody(includeEta: Boolean): String {
         val street = primaryText.ifBlank { direction.labelVi }
+        val streetLine = "📍 $street"
         return if (includeEta && etaText.isNotBlank()) {
-            "$street\n⏱ $etaText"
+            "$streetLine\n⏱ $etaText"
         } else {
-            street
+            streetLine
         }
     }
 }

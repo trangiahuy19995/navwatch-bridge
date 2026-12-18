@@ -8,22 +8,27 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.navwatch.bridge.R
+import com.navwatch.bridge.model.ManeuverDirection
 import com.navwatch.bridge.model.NavigationInstruction
 import com.navwatch.bridge.ui.MainActivity
 
 /**
- * Dispatches non-ongoing alert notifications optimized for Huawei Health's
- * notification forwarding onto the Huawei Watch Fit 4 Pro screen.
+ * Dispatches non-ongoing visual alert notifications optimized for Huawei Health's
+ * forwarding onto the Huawei Watch Fit 4 Pro screen.
  */
 class WatchNotificationDispatcher(private val context: Context) {
 
     private val notificationManager = NotificationManagerCompat.from(context)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var lastNotificationId: Int? = null
     private var toggleSlot = false
+    private var pendingPostRunnable: Runnable? = null
 
     init {
         ensureChannel()
@@ -39,7 +44,7 @@ class WatchNotificationDispatcher(private val context: Context) {
             ).apply {
                 description = context.getString(R.string.notification_channel_desc)
                 enableVibration(true)
-                vibrationPattern = longArrayOf(0, 180, 90, 180)
+                vibrationPattern = longArrayOf(0, 220, 90, 220)
                 setShowBadge(false)
             }
             sysManager.createNotificationChannel(channel)
@@ -66,6 +71,14 @@ class WatchNotificationDispatcher(private val context: Context) {
 
         val title = instruction.formatWatchTitle()
         val body = instruction.formatWatchBody(includeEta)
+        val isUrgent = instruction.distanceMeters != null &&
+            instruction.distanceMeters <= 60 &&
+            instruction.direction != ManeuverDirection.STRAIGHT &&
+            instruction.direction != ManeuverDirection.UNKNOWN
+
+        val largeIcon = runCatching {
+            TurnArrowBitmapFactory.create(instruction.direction, isUrgent)
+        }.getOrNull()
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -77,18 +90,7 @@ class WatchNotificationDispatcher(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val targetId = if (wakeWatchPerAlert) {
-            lastNotificationId?.let { notificationManager.cancel(it) }
-            toggleSlot = !toggleSlot
-            if (toggleSlot) BASE_NOTIFICATION_ID else ALT_NOTIFICATION_ID
-        } else {
-            BASE_NOTIFICATION_ID
-        }
-
-        // Note: Intentionally NOT marked ongoing and NOT setOnlyAlertOnce(true),
-        // because Huawei Health ignores ongoing notifications and only wakes the
-        // Watch Fit 4 Pro screen for fresh standard alert notifications.
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_nav_watch)
             .setContentTitle(title)
             .setContentText(body)
@@ -98,23 +100,48 @@ class WatchNotificationDispatcher(private val context: Context) {
             .setContentIntent(contentPendingIntent)
             .setAutoCancel(true)
             .setOnlyAlertOnce(!wakeWatchPerAlert)
-            .build()
+        if (largeIcon != null) {
+            builder.setLargeIcon(largeIcon)
+        }
+        val notification = builder.build()
 
-        notificationManager.notify(targetId, notification)
-        lastNotificationId = targetId
+        pendingPostRunnable?.let { mainHandler.removeCallbacks(it) }
+
+        val prevId = lastNotificationId
+        if (wakeWatchPerAlert && prevId != null) {
+            // Cancel old alert first and wait 300ms before posting a fresh notification ID
+            // so Huawei Health recognizes it as a brand-new pop-up alert instead of a silent update.
+            notificationManager.cancel(prevId)
+            toggleSlot = !toggleSlot
+            val nextId = if (toggleSlot) BASE_NOTIFICATION_ID else ALT_NOTIFICATION_ID
+            val runnable = Runnable {
+                if (hasPostPermission()) {
+                    notificationManager.notify(nextId, notification)
+                    lastNotificationId = nextId
+                }
+            }
+            pendingPostRunnable = runnable
+            mainHandler.postDelayed(runnable, REPOST_DELAY_MS)
+        } else {
+            val targetId = BASE_NOTIFICATION_ID
+            notificationManager.notify(targetId, notification)
+            lastNotificationId = targetId
+        }
 
         return title to body
     }
 
     fun clearActiveNotifications() {
+        pendingPostRunnable?.let { mainHandler.removeCallbacks(it) }
         notificationManager.cancel(BASE_NOTIFICATION_ID)
         notificationManager.cancel(ALT_NOTIFICATION_ID)
         lastNotificationId = null
     }
 
     companion object {
-        const val CHANNEL_ID = "nav_watch_alerts_v1"
+        const val CHANNEL_ID = "nav_watch_alerts_v2"
         private const val BASE_NOTIFICATION_ID = 4101
         private const val ALT_NOTIFICATION_ID = 4102
+        private const val REPOST_DELAY_MS = 300L
     }
 }

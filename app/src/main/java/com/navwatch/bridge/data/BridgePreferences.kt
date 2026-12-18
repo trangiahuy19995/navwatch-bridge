@@ -35,22 +35,6 @@ class BridgePreferences(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_CLEAR, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_CLEAR, value).apply()
 
-    var useWearEngineP2p: Boolean
-        get() = prefs.getBoolean(KEY_USE_WEAR_ENGINE, true)
-        set(value) = prefs.edit().putBoolean(KEY_USE_WEAR_ENGINE, value).apply()
-
-    var alsoSendNotificationFallback: Boolean
-        get() = prefs.getBoolean(KEY_NOTIFICATION_FALLBACK, true)
-        set(value) = prefs.edit().putBoolean(KEY_NOTIFICATION_FALLBACK, value).apply()
-
-    var watchPackageName: String
-        get() = prefs.getString(KEY_WATCH_PKG, DEFAULT_WATCH_PACKAGE) ?: DEFAULT_WATCH_PACKAGE
-        set(value) = prefs.edit().putString(KEY_WATCH_PKG, value.trim().ifBlank { DEFAULT_WATCH_PACKAGE }).apply()
-
-    var watchFingerprint: String
-        get() = prefs.getString(KEY_WATCH_FINGERPRINT, "").orEmpty()
-        set(value) = prefs.edit().putString(KEY_WATCH_FINGERPRINT, value.replace(":", "").trim()).apply()
-
     companion object {
         private const val PREFS_NAME = "navwatch_bridge_prefs"
         private const val KEY_BRIDGE_ENABLED = "bridge_enabled"
@@ -59,10 +43,5 @@ class BridgePreferences(context: Context) {
         private const val KEY_WAKE_WATCH = "wake_watch_per_alert"
         private const val KEY_INCLUDE_ETA = "include_eta"
         private const val KEY_AUTO_CLEAR = "auto_clear_on_stop"
-        private const val KEY_USE_WEAR_ENGINE = "use_wear_engine_p2p"
-        private const val KEY_NOTIFICATION_FALLBACK = "also_send_notification_fallback"
-        private const val KEY_WATCH_PKG = "watch_package_name"
-        private const val KEY_WATCH_FINGERPRINT = "watch_fingerprint"
-        const val DEFAULT_WATCH_PACKAGE = "com.navwatch.watch"
     }
 }

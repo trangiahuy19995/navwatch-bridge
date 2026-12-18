@@ -12,13 +12,11 @@ import com.navwatch.bridge.data.NavigationStateBus
 import com.navwatch.bridge.parser.MapsNavigationParser
 import com.navwatch.bridge.relay.WatchNotificationDispatcher
 import com.navwatch.bridge.relay.WatchRelayFilter
-import com.navwatch.bridge.relay.WearEngineRelayManager
 
 class MapsNotificationListenerService : NotificationListenerService() {
 
     private lateinit var prefs: BridgePreferences
     private lateinit var dispatcher: WatchNotificationDispatcher
-    private lateinit var wearEngine: WearEngineRelayManager
     private val filter = WatchRelayFilter()
 
     private val refreshReceiver = object : BroadcastReceiver() {
@@ -33,7 +31,6 @@ class MapsNotificationListenerService : NotificationListenerService() {
         super.onCreate()
         prefs = BridgePreferences(applicationContext)
         dispatcher = WatchNotificationDispatcher(applicationContext)
-        wearEngine = WearEngineRelayManager(applicationContext)
 
         val intentFilter = IntentFilter(ACTION_SCAN_ACTIVE_MAPS)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -80,7 +77,6 @@ class MapsNotificationListenerService : NotificationListenerService() {
             filter.reset()
             NavigationStateBus.onNavigationStopped()
             NavigationStateBus.onDiagnostic("Google Maps đã dừng dẫn đường.")
-            wearEngine.sendStopSignal()
             if (prefs.autoClearOnStop) {
                 dispatcher.clearActiveNotifications()
             }
@@ -136,44 +132,20 @@ class MapsNotificationListenerService : NotificationListenerService() {
         )
 
         if (decision.shouldNotify) {
-            if (prefs.useWearEngineP2p) {
-                wearEngine.sendInstruction(
-                    instruction = instruction,
-                    includeEta = prefs.includeEta,
-                    vibrate = prefs.wakeWatchPerAlert
-                ) { p2pSuccess, statusMsg ->
-                    if (p2pSuccess) {
-                        NavigationStateBus.appendLog(
-                            title = instruction.formatWatchTitle(),
-                            body = instruction.formatWatchBody(prefs.includeEta),
-                            reason = "${decision.reason} • $statusMsg"
-                        )
-                    } else if (prefs.alsoSendNotificationFallback) {
-                        dispatchFallbackNotification(instruction, decision.reason)
-                    }
-                }
-            }
-
-            if (!prefs.useWearEngineP2p) {
-                dispatchFallbackNotification(instruction, decision.reason)
+            val dispatched = dispatcher.dispatch(
+                instruction = instruction,
+                includeEta = prefs.includeEta,
+                wakeWatchPerAlert = prefs.wakeWatchPerAlert
+            )
+            if (dispatched != null) {
+                NavigationStateBus.appendLog(
+                    title = dispatched.first,
+                    body = dispatched.second,
+                    reason = decision.reason
+                )
             }
         }
         return true
-    }
-
-    private fun dispatchFallbackNotification(instruction: com.navwatch.bridge.model.NavigationInstruction, reason: String) {
-        val dispatched = dispatcher.dispatch(
-            instruction = instruction,
-            includeEta = prefs.includeEta,
-            wakeWatchPerAlert = prefs.wakeWatchPerAlert
-        )
-        if (dispatched != null) {
-            NavigationStateBus.appendLog(
-                title = dispatched.first,
-                body = dispatched.second,
-                reason = reason
-            )
-        }
     }
 
     companion object {

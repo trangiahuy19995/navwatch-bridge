@@ -29,6 +29,11 @@ object MapsNavigationParser {
         RegexOption.IGNORE_CASE
     )
 
+    private val roundaboutExitRegex = Regex(
+        """(?:lối ra(?: thứ)?\s*(\d+)|(\d+)(?:st|nd|rd|th)\s*exit|exit\s*(\d+))""",
+        RegexOption.IGNORE_CASE
+    )
+
     private val nonNavKeywords = listOf(
         "offline map", "bản đồ ngoại tuyến", "downloading", "đang tải xuống",
         "timeline", "dòng thời gian", "upload", "đang tải lên"
@@ -76,7 +81,6 @@ object MapsNavigationParser {
             ) {
                 return true
             }
-            // Google Maps ongoing notification during active guidance often holds custom RemoteViews
             return extractedLines.isNotEmpty()
         }
 
@@ -154,6 +158,11 @@ object MapsNavigationParser {
 
         val joinedAll = candidates.joinToString(" | ")
         val direction = detectDirection(joinedAll)
+        val roundaboutExit = if (direction == ManeuverDirection.ROUNDABOUT) {
+            extractRoundaboutExit(joinedAll)
+        } else {
+            null
+        }
 
         // Find distance token (prefer line without ETA bullet summary)
         var distanceText = ""
@@ -195,37 +204,45 @@ object MapsNavigationParser {
             primaryText = cleanedPrimary.ifBlank { primaryLine },
             etaText = etaLine,
             rawSummary = joinedAll,
-            timestampMs = nowMs
+            timestampMs = nowMs,
+            roundaboutExit = roundaboutExit
         )
     }
 
     fun detectDirection(raw: String): ManeuverDirection {
         val text = raw.lowercase()
         return when {
-            text.containsAny("vòng xuyến", "bùng binh", "roundabout", "rotary") ->
+            text.containsAny("vòng xuyến", "bùng binh", "vòng xoay", "roundabout", "rotary") ->
                 ManeuverDirection.ROUNDABOUT
-            text.containsAny("quay đầu", "u-turn", "u turn", "make a u") ->
+            text.containsAny("quay đầu", "vòng lại", "quay lại", "u-turn", "u turn", "make a u") ->
                 ManeuverDirection.U_TURN
-            text.containsAny("ngoặt gấp sang phải", "ngoặt gấp phải", "ngoặt phải", "sharp right") ->
+            text.containsAny("ngoặt gấp sang phải", "ngoặt gấp phải", "ngoặt phải", "rẽ gắt phải", "sharp right") ->
                 ManeuverDirection.SHARP_RIGHT
-            text.containsAny("ngoặt gấp sang trái", "ngoặt gấp trái", "ngoặt trái", "sharp left") ->
+            text.containsAny("ngoặt gấp sang trái", "ngoặt gấp trái", "ngoặt trái", "rẽ gắt trái", "sharp left") ->
                 ManeuverDirection.SHARP_LEFT
-            text.containsAny("chếch sang phải", "chếch phải", "slight right", "keep right", "bear right") ->
+            text.containsAny("chếch sang phải", "chếch phải", "giữ bên phải", "đi bên phải", "làn bên phải", "slight right", "keep right", "bear right") ->
                 ManeuverDirection.SLIGHT_RIGHT
-            text.containsAny("chếch sang trái", "chếch trái", "slight left", "keep left", "bear left") ->
+            text.containsAny("chếch sang trái", "chếch trái", "giữ bên trái", "đi bên trái", "làn bên trái", "slight left", "keep left", "bear left") ->
                 ManeuverDirection.SLIGHT_LEFT
-            text.containsAny("rẽ phải", "sang phải", "quẹo phải", "turn right", "right onto", "right toward") ->
+            text.containsAny("rẽ phải", "sang phải", "quẹo phải", "cua phải", "turn right", "right onto", "right toward") ->
                 ManeuverDirection.TURN_RIGHT
-            text.containsAny("rẽ trái", "sang trái", "quẹo trái", "turn left", "left onto", "left toward") ->
+            text.containsAny("rẽ trái", "sang trái", "quẹo trái", "cua trái", "turn left", "left onto", "left toward") ->
                 ManeuverDirection.TURN_LEFT
-            text.containsAny("nhập làn", "lối ra", "merge", "take exit", "exit onto", "ramp") ->
+            text.containsAny("nhập làn", "lối ra", "cầu vượt", "hầm chui", "tách làn", "merge", "take exit", "exit onto", "ramp") ->
                 ManeuverDirection.MERGE_EXIT
-            text.containsAny("đến nơi", "điểm đến", "sắp tới", "arrived", "arrive", "destination") ->
+            text.containsAny("đến nơi", "điểm đến", "đã đến", "sắp tới", "arrived", "arrive", "destination") ->
                 ManeuverDirection.ARRIVE
-            text.containsAny("đi thẳng", "tiếp tục", "continue", "straight", "head ", "về hướng") ->
+            text.containsAny("đi thẳng", "tiếp tục", "theo đường", "về hướng", "continue", "straight", "head ") ->
                 ManeuverDirection.STRAIGHT
             else -> ManeuverDirection.UNKNOWN
         }
+    }
+
+    fun extractRoundaboutExit(raw: String): Int? {
+        val match = roundaboutExitRegex.find(raw) ?: return null
+        return listOf(match.groupValues[1], match.groupValues[2], match.groupValues[3])
+            .firstOrNull { it.isNotBlank() }
+            ?.toIntOrNull()
     }
 
     fun parseDistanceMeters(text: String): Int? {
@@ -276,14 +293,12 @@ object MapsNavigationParser {
         for (remoteViews in viewsToInspect) {
             if (remoteViews == null) continue
 
-            // Strategy 1: Standard RemoteViews inflation with Google Maps package context
             runCatching {
                 val container = FrameLayout(packageContext)
                 val appliedView = remoteViews.apply(packageContext, container)
                 collectTextViews(appliedView, result)
             }
 
-            // Strategy 2: Reflect mActions directly (works even if OEM blocks layout inflation)
             if (result.isEmpty()) {
                 extractViaActionsReflection(remoteViews, result)
             }

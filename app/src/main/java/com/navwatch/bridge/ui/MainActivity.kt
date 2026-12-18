@@ -1,11 +1,8 @@
 package com.navwatch.bridge.ui
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,7 +10,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.widget.Toast
-import java.security.MessageDigest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -29,7 +25,6 @@ import com.navwatch.bridge.model.NavigationInstruction
 import com.navwatch.bridge.model.RelayMode
 import com.navwatch.bridge.parser.MapsNavigationParser
 import com.navwatch.bridge.relay.WatchNotificationDispatcher
-import com.navwatch.bridge.relay.WearEngineRelayManager
 import com.navwatch.bridge.service.MapsNotificationListenerService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,9 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: BridgePreferences
     private lateinit var dispatcher: WatchNotificationDispatcher
-    private lateinit var wearEngine: WearEngineRelayManager
     private var simulationJob: Job? = null
-    private var appSha256: String = ""
 
     private val postNotificationLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -62,7 +55,6 @@ class MainActivity : AppCompatActivity() {
 
         prefs = BridgePreferences(this)
         dispatcher = WatchNotificationDispatcher(this)
-        wearEngine = WearEngineRelayManager(this)
 
         setupControls()
         observeState()
@@ -162,33 +154,6 @@ class MainActivity : AppCompatActivity() {
         binding.btnClearLogs.setOnClickListener {
             NavigationStateBus.clearLogs()
         }
-
-        binding.switchUseWearEngine.isChecked = prefs.useWearEngineP2p
-        binding.switchUseWearEngine.setOnCheckedChangeListener { _, isChecked ->
-            prefs.useWearEngineP2p = isChecked
-        }
-
-        binding.switchNotifFallback.isChecked = prefs.alsoSendNotificationFallback
-        binding.switchNotifFallback.setOnCheckedChangeListener { _, isChecked ->
-            prefs.alsoSendNotificationFallback = isChecked
-        }
-
-        binding.etWatchPkg.setText(prefs.watchPackageName)
-        binding.etWatchFingerprint.setText(prefs.watchFingerprint)
-
-        binding.btnCheckWearEngine.setOnClickListener {
-            prefs.watchPackageName = binding.etWatchPkg.text?.toString().orEmpty()
-            prefs.watchFingerprint = binding.etWatchFingerprint.text?.toString().orEmpty()
-            wearEngine.requestPermissionAndCheckWatch()
-        }
-
-        appSha256 = computeAppSha256()
-        binding.tvAppSha256.text = "SHA-256 APK (cho AppGallery / watch-app): $appSha256"
-        binding.btnCopySha256.setOnClickListener {
-            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("App SHA-256", appSha256))
-            Toast.makeText(this, "Đã copy SHA-256", Toast.LENGTH_SHORT).show()
-        }
     }
 
     private fun observeState() {
@@ -215,11 +180,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 launch {
-                    NavigationStateBus.wearEngineStatus.collect { status ->
-                        binding.tvWearEngineStatus.text = status
-                    }
-                }
-                launch {
                     NavigationStateBus.isNavigating.collect { active ->
                         binding.tvNavLiveBadge.text = if (active) {
                             "Đang đồng bộ trực tiếp"
@@ -231,10 +191,8 @@ class MainActivity : AppCompatActivity() {
                 launch {
                     NavigationStateBus.currentInstruction.collect { instruction ->
                         if (instruction != null) {
-                            binding.tvWatchArrow.text = instruction.direction.arrow
-                            binding.tvWatchDistance.text = instruction.distanceText.ifBlank {
-                                instruction.direction.labelVi
-                            }
+                            binding.tvWatchArrow.text = instruction.direction.emoji
+                            binding.tvWatchDistance.text = instruction.formatWatchTitle()
                             binding.tvWatchStreet.text = instruction.primaryText
                             binding.tvWatchEta.text = if (instruction.etaText.isNotBlank()) {
                                 "⏱ ${instruction.etaText}"
@@ -345,7 +303,7 @@ class MainActivity : AppCompatActivity() {
                 distanceText = "500 m",
                 distanceMeters = 500,
                 primaryText = "Đi thẳng theo Đ. Lê Lợi",
-                etaText = "10 phút (3,1 km)",
+                etaText = "12 phút (3,8 km)",
                 rawSummary = "500 m | Đi thẳng Đ. Lê Lợi",
                 timestampMs = System.currentTimeMillis()
             ),
@@ -354,26 +312,45 @@ class MainActivity : AppCompatActivity() {
                 distanceText = "150 m",
                 distanceMeters = 150,
                 primaryText = "Rẽ phải vào Đ. Pasteur",
-                etaText = "8 phút (2,6 km)",
+                etaText = "10 phút (3,0 km)",
                 rawSummary = "150 m | Rẽ phải Đ. Pasteur",
                 timestampMs = System.currentTimeMillis()
             ),
             NavigationInstruction(
-                direction = ManeuverDirection.ROUNDABOUT,
-                distanceText = "200 m",
-                distanceMeters = 200,
-                primaryText = "Vào vòng xuyến, đi lối ra thứ 2",
-                etaText = "5 phút (1,4 km)",
-                rawSummary = "200 m | Vòng xuyến lối ra thứ 2",
+                direction = ManeuverDirection.TURN_LEFT,
+                distanceText = "50 m",
+                distanceMeters = 50,
+                primaryText = "Rẽ trái vào Đ. Hai Bà Trưng",
+                etaText = "8 phút (2,2 km)",
+                rawSummary = "50 m | Rẽ trái Đ. Hai Bà Trưng",
                 timestampMs = System.currentTimeMillis()
             ),
             NavigationInstruction(
+                direction = ManeuverDirection.U_TURN,
+                distanceText = "200 m",
+                distanceMeters = 200,
+                primaryText = "Quay đầu tại giao lộ Võ Thị Sáu",
+                etaText = "6 phút (1,6 km)",
+                rawSummary = "200 m | Quay đầu Võ Thị Sáu",
+                timestampMs = System.currentTimeMillis()
+            ),
+            NavigationInstruction(
+                direction = ManeuverDirection.ROUNDABOUT,
+                distanceText = "120 m",
+                distanceMeters = 120,
+                primaryText = "Vào vòng xuyến, đi lối ra thứ 2 vào Đ. Điện Biên Phủ",
+                etaText = "4 phút (1,0 km)",
+                rawSummary = "120 m | Vòng xuyến lối ra thứ 2",
+                timestampMs = System.currentTimeMillis(),
+                roundaboutExit = 2
+            ),
+            NavigationInstruction(
                 direction = ManeuverDirection.ARRIVE,
-                distanceText = "40 m",
-                distanceMeters = 40,
+                distanceText = "30 m",
+                distanceMeters = 30,
                 primaryText = "Điểm đến ở bên phải của bạn",
-                etaText = "1 phút (40 m)",
-                rawSummary = "40 m | Điểm đến ở bên phải",
+                etaText = "1 phút (30 m)",
+                rawSummary = "30 m | Điểm đến ở bên phải",
                 timestampMs = System.currentTimeMillis()
             )
         )
@@ -399,29 +376,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun dispatchSimulated(instruction: NavigationInstruction, reason: String) {
         NavigationStateBus.onNavigationUpdate(instruction)
-        if (prefs.useWearEngineP2p) {
-            wearEngine.sendInstruction(
-                instruction = instruction,
-                includeEta = prefs.includeEta,
-                vibrate = prefs.wakeWatchPerAlert
-            ) { p2pSuccess, statusMsg ->
-                if (p2pSuccess) {
-                    NavigationStateBus.appendLog(
-                        title = instruction.formatWatchTitle(),
-                        body = instruction.formatWatchBody(prefs.includeEta),
-                        reason = "$reason • $statusMsg",
-                        isSimulated = true
-                    )
-                } else if (prefs.alsoSendNotificationFallback) {
-                    dispatchSimulatedNotification(instruction, reason)
-                }
-            }
-        } else {
-            dispatchSimulatedNotification(instruction, reason)
-        }
-    }
-
-    private fun dispatchSimulatedNotification(instruction: NavigationInstruction, reason: String) {
         val dispatched = dispatcher.dispatch(
             instruction = instruction,
             includeEta = prefs.includeEta,
@@ -435,22 +389,6 @@ class MainActivity : AppCompatActivity() {
                 isSimulated = true
             )
         }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun computeAppSha256(): String {
-        return runCatching {
-            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-                info.signingInfo?.apkContentsSigners
-            } else {
-                val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
-                info.signatures
-            }
-            val cert = signatures?.firstOrNull()?.toByteArray() ?: return "N/A"
-            val digest = MessageDigest.getInstance("SHA-256").digest(cert)
-            digest.joinToString("") { "%02X".format(it) }
-        }.getOrDefault("N/A")
     }
 
     private fun updateIntervalLabel(seconds: Int) {

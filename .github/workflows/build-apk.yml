@@ -61,13 +61,13 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: NavWatch Bridge v1.1.0
+          tag_name: v1.2.0
+          name: NavWatch Bridge v1.2.0
           body: |
-            Bản cập nhật v1.1.0 (G Navigation Personal Clone):
-            - Tích hợp Huawei Wear Engine SDK (`P2pClient`) trên Android để truyền trực tiếp JSON chỉ đường sang Watch App trên Watch Fit 4 Pro.
-            - Hiển thị sẵn SHA-256 APK ngay trong app + cấu hình Watch Package/Fingerprint + nút Ping kiểm tra kết nối Watch App.
-            - Bổ sung mã nguồn HarmonyOS Lite Wearable Watch App trong thư mục `watch-app/` (giữ sáng màn hình liên tục khi lái xe + rung nhắc ngã rẽ).
+            Bản cập nhật v1.2.0 (Điều hướng trực quan qua Notification):
+            - Hiển thị biểu tượng hướng rẽ màu trực quan (➡️ RẼ PHẢI, ⬅️ RẼ TRÁI, 🔄 QUAY ĐẦU, 🔁 VÒNG XUYẾN Lối ra, 🏁 ĐẾN NƠI) + cảnh báo ⚠️ NGAY khi <= 60m.
+            - Vẽ mũi tên lớn (LargeIcon Bitmap) trên thông báo + độ trễ 300ms khi thay thông báo giúp Huawei Watch Fit 4 Pro bật sáng popup rõ ràng.
+            - Giao diện High-Contrast Dark Cockpit gọn nhẹ, bỏ phần Wear Engine watch-app.
           files: |
             dist/NavWatch-Bridge-release.apk
             dist/NavWatch-Bridge-debug.apk
