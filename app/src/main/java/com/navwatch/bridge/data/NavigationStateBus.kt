@@ -23,6 +23,9 @@ object NavigationStateBus {
     private val _diagnosticText = MutableStateFlow("Chưa nhận sự kiện nào từ Google Maps.")
     val diagnosticText: StateFlow<String> = _diagnosticText.asStateFlow()
 
+    private val _wearEngineStatus = MutableStateFlow("Wear Engine P2P: Chưa kiểm tra")
+    val wearEngineStatus: StateFlow<String> = _wearEngineStatus.asStateFlow()
+
     private val _logs = MutableStateFlow<List<RelayLogEntry>>(emptyList())
     val logs: StateFlow<List<RelayLogEntry>> = _logs.asStateFlow()
 
@@ -34,6 +37,10 @@ object NavigationStateBus {
 
     fun onDiagnostic(message: String) {
         _diagnosticText.value = "${timeFormat.format(Date())} • $message"
+    }
+
+    fun onWearEngineStatus(status: String) {
+        _wearEngineStatus.value = "${timeFormat.format(Date())} • $status"
     }
 
     fun onNavigationUpdate(instruction: NavigationInstruction) {

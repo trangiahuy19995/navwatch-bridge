@@ -1,0 +1,69 @@
+.container {
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background-color: #000000;
+    padding: 18px;
+}
+
+.status-badge {
+    font-size: 20px;
+    color: #4ADE80;
+    margin-bottom: 6px;
+}
+
+.arrow {
+    font-size: 92px;
+    color: #38BDF8;
+    font-weight: bold;
+    margin-top: 2px;
+}
+
+.distance {
+    font-size: 46px;
+    color: #FFFFFF;
+    font-weight: bold;
+    margin-top: 4px;
+}
+
+.street {
+    font-size: 26px;
+    color: #E2E8F0;
+    text-align: center;
+    max-lines: 2;
+    margin-top: 8px;
+}
+
+.eta {
+    font-size: 22px;
+    color: #4ADE80;
+    margin-top: 10px;
+}
+
+.controls {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    margin-top: 18px;
+}
+
+.btn-keep {
+    width: 155px;
+    height: 52px;
+    font-size: 20px;
+    color: #04121D;
+    background-color: #38BDF8;
+    border-radius: 26px;
+    margin-right: 10px;
+}
+
+.btn-demo {
+    width: 110px;
+    height: 52px;
+    font-size: 20px;
+    color: #FFFFFF;
+    background-color: #1E293B;
+    border-radius: 26px;
+}

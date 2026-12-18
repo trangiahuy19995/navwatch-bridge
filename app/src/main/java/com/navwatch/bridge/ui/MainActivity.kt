@@ -1,8 +1,11 @@
 package com.navwatch.bridge.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -10,6 +13,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.widget.Toast
+import java.security.MessageDigest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -25,6 +29,7 @@ import com.navwatch.bridge.model.NavigationInstruction
 import com.navwatch.bridge.model.RelayMode
 import com.navwatch.bridge.parser.MapsNavigationParser
 import com.navwatch.bridge.relay.WatchNotificationDispatcher
+import com.navwatch.bridge.relay.WearEngineRelayManager
 import com.navwatch.bridge.service.MapsNotificationListenerService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,7 +40,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: BridgePreferences
     private lateinit var dispatcher: WatchNotificationDispatcher
+    private lateinit var wearEngine: WearEngineRelayManager
     private var simulationJob: Job? = null
+    private var appSha256: String = ""
 
     private val postNotificationLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -55,6 +62,7 @@ class MainActivity : AppCompatActivity() {
 
         prefs = BridgePreferences(this)
         dispatcher = WatchNotificationDispatcher(this)
+        wearEngine = WearEngineRelayManager(this)
 
         setupControls()
         observeState()
@@ -154,6 +162,33 @@ class MainActivity : AppCompatActivity() {
         binding.btnClearLogs.setOnClickListener {
             NavigationStateBus.clearLogs()
         }
+
+        binding.switchUseWearEngine.isChecked = prefs.useWearEngineP2p
+        binding.switchUseWearEngine.setOnCheckedChangeListener { _, isChecked ->
+            prefs.useWearEngineP2p = isChecked
+        }
+
+        binding.switchNotifFallback.isChecked = prefs.alsoSendNotificationFallback
+        binding.switchNotifFallback.setOnCheckedChangeListener { _, isChecked ->
+            prefs.alsoSendNotificationFallback = isChecked
+        }
+
+        binding.etWatchPkg.setText(prefs.watchPackageName)
+        binding.etWatchFingerprint.setText(prefs.watchFingerprint)
+
+        binding.btnCheckWearEngine.setOnClickListener {
+            prefs.watchPackageName = binding.etWatchPkg.text?.toString().orEmpty()
+            prefs.watchFingerprint = binding.etWatchFingerprint.text?.toString().orEmpty()
+            wearEngine.requestPermissionAndCheckWatch()
+        }
+
+        appSha256 = computeAppSha256()
+        binding.tvAppSha256.text = "SHA-256 APK (cho AppGallery / watch-app): $appSha256"
+        binding.btnCopySha256.setOnClickListener {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("App SHA-256", appSha256))
+            Toast.makeText(this, "Đã copy SHA-256", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun observeState() {
@@ -177,6 +212,11 @@ class MainActivity : AppCompatActivity() {
                 launch {
                     NavigationStateBus.diagnosticText.collect { diag ->
                         binding.tvDiagnostics.text = diag
+                    }
+                }
+                launch {
+                    NavigationStateBus.wearEngineStatus.collect { status ->
+                        binding.tvWearEngineStatus.text = status
                     }
                 }
                 launch {
@@ -359,6 +399,29 @@ class MainActivity : AppCompatActivity() {
 
     private fun dispatchSimulated(instruction: NavigationInstruction, reason: String) {
         NavigationStateBus.onNavigationUpdate(instruction)
+        if (prefs.useWearEngineP2p) {
+            wearEngine.sendInstruction(
+                instruction = instruction,
+                includeEta = prefs.includeEta,
+                vibrate = prefs.wakeWatchPerAlert
+            ) { p2pSuccess, statusMsg ->
+                if (p2pSuccess) {
+                    NavigationStateBus.appendLog(
+                        title = instruction.formatWatchTitle(),
+                        body = instruction.formatWatchBody(prefs.includeEta),
+                        reason = "$reason • $statusMsg",
+                        isSimulated = true
+                    )
+                } else if (prefs.alsoSendNotificationFallback) {
+                    dispatchSimulatedNotification(instruction, reason)
+                }
+            }
+        } else {
+            dispatchSimulatedNotification(instruction, reason)
+        }
+    }
+
+    private fun dispatchSimulatedNotification(instruction: NavigationInstruction, reason: String) {
         val dispatched = dispatcher.dispatch(
             instruction = instruction,
             includeEta = prefs.includeEta,
@@ -372,6 +435,22 @@ class MainActivity : AppCompatActivity() {
                 isSimulated = true
             )
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun computeAppSha256(): String {
+        return runCatching {
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                info.signingInfo?.apkContentsSigners
+            } else {
+                val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+                info.signatures
+            }
+            val cert = signatures?.firstOrNull()?.toByteArray() ?: return "N/A"
+            val digest = MessageDigest.getInstance("SHA-256").digest(cert)
+            digest.joinToString("") { "%02X".format(it) }
+        }.getOrDefault("N/A")
     }
 
     private fun updateIntervalLabel(seconds: Int) {
