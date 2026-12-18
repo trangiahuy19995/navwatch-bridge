@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NavWatch Bridge</string>
+    <string name="service_name">NavWatch Maps Listener</string>
+    <string name="notification_channel_name">Chỉ đường Watch Fit 4 Pro</string>
+    <string name="notification_channel_desc">Thông báo chuyển hướng từ Google Maps tối ưu cho màn hình đồng hồ Huawei</string>
+</resources>
