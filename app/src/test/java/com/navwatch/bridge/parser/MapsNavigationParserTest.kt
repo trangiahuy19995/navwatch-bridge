@@ -62,6 +62,24 @@ class MapsNavigationParserTest {
     }
 
     @Test
+    fun `parses RemoteViews extraLines when standard notification title and text are null`() {
+        val parsed = MapsNavigationParser.parseFromTexts(
+            title = null,
+            text = null,
+            subText = null,
+            bigText = null,
+            extraLines = listOf("250 m", "Quẹo phải vào Trần Hưng Đạo", "11 phút (3,8 km) • 14:40")
+        )
+
+        assertNotNull(parsed)
+        assertEquals(ManeuverDirection.TURN_RIGHT, parsed!!.direction)
+        assertEquals("250 m", parsed.distanceText)
+        assertEquals(250, parsed.distanceMeters)
+        assertEquals("Quẹo phải vào Trần Hưng Đạo", parsed.primaryText)
+        assertEquals("11 phút (3,8 km) • 14:40", parsed.etaText)
+    }
+
+    @Test
     fun `returns null when all text fields are blank`() {
         val parsed = MapsNavigationParser.parseFromTexts(
             title = "   ",

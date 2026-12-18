@@ -61,12 +61,13 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: NavWatch Bridge v1.0.0
+          tag_name: v1.0.1
+          name: NavWatch Bridge v1.0.1
           body: |
-            Bản build APK tự động cho Huawei Watch Fit 4 Pro.
-            - `NavWatch-Bridge-release.apk`: Bản cài đặt khuyên dùng (nhẹ, đã tối ưu)
-            - `NavWatch-Bridge-debug.apk`: Bản debug
+            Bản cập nhật v1.0.1:
+            - Hỗ trợ đọc trực tiếp RemoteViews (cả layout & mActions) của Google Maps khi các trường text chuẩn bị trống.
+            - Tự động requestRebind NotificationListenerService và thêm hộp chẩn đoán trực tiếp + nút Quét Google Maps.
+            - Hỗ trợ mở Thông tin App để cấp "Cài đặt bị hạn chế" trên Android 13–15.
           files: |
             dist/NavWatch-Bridge-release.apk
             dist/NavWatch-Bridge-debug.apk

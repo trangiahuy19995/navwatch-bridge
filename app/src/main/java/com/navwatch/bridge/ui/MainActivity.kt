@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -62,6 +63,13 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissionStatus()
+        if (isNotificationListenerEnabled()) {
+            runCatching {
+                NotificationListenerService.requestRebind(
+                    ComponentName(this, MapsNotificationListenerService::class.java)
+                )
+            }
+        }
     }
 
     private fun setupControls() {
@@ -123,6 +131,14 @@ class MainActivity : AppCompatActivity() {
             openBatteryOptimizationSettings()
         }
 
+        binding.btnScanMaps.setOnClickListener {
+            scanActiveGoogleMaps()
+        }
+
+        binding.btnAppDetails.setOnClickListener {
+            openAppDetailsSettings()
+        }
+
         binding.btnTestSingle.setOnClickListener {
             sendSingleTestAlert()
         }
@@ -143,6 +159,26 @@ class MainActivity : AppCompatActivity() {
     private fun observeState() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    NavigationStateBus.isServiceConnected.collect { connected ->
+                        binding.tvServiceBindStatus.text = if (connected) {
+                            "Trạng thái dịch vụ: Đang lắng nghe trực tiếp"
+                        } else {
+                            "Trạng thái dịch vụ: Chưa kết nối (hãy bật quyền Đọc thông báo)"
+                        }
+                        binding.tvServiceBindStatus.setTextColor(
+                            ContextCompat.getColor(
+                                this@MainActivity,
+                                if (connected) R.color.status_ok_fg else R.color.status_warn_fg
+                            )
+                        )
+                    }
+                }
+                launch {
+                    NavigationStateBus.diagnosticText.collect { diag ->
+                        binding.tvDiagnostics.text = diag
+                    }
+                }
                 launch {
                     NavigationStateBus.isNavigating.collect { active ->
                         binding.tvNavLiveBadge.text = if (active) {
@@ -373,6 +409,31 @@ class MainActivity : AppCompatActivity() {
     private fun openAppNotificationSettings() {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
             putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        }
+        startActivity(intent)
+    }
+
+    private fun scanActiveGoogleMaps() {
+        if (!isNotificationListenerEnabled()) {
+            Toast.makeText(this, "Bạn cần bật quyền 'Đọc thông báo Google Maps' trước", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            return
+        }
+        runCatching {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, MapsNotificationListenerService::class.java)
+            )
+        }
+        val intent = Intent(MapsNotificationListenerService.ACTION_SCAN_ACTIVE_MAPS).apply {
+            setPackage(packageName)
+        }
+        sendBroadcast(intent)
+        Toast.makeText(this, "Đang quét thông báo Google Maps...", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openAppDetailsSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:$packageName")
         }
         startActivity(intent)
     }

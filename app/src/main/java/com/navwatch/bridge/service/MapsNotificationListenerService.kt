@@ -1,5 +1,10 @@
 package com.navwatch.bridge.service
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.navwatch.bridge.data.BridgePreferences
@@ -14,52 +19,111 @@ class MapsNotificationListenerService : NotificationListenerService() {
     private lateinit var dispatcher: WatchNotificationDispatcher
     private val filter = WatchRelayFilter()
 
-    override fun onCreate() {
-        super.onCreate()
-        prefs = BridgePreferences(applicationContext)
-        dispatcher = WatchNotificationDispatcher(applicationContext)
-    }
-
-    override fun onListenerConnected() {
-        super.onListenerConnected()
-        // Inspect already-active Google Maps navigation if user started navigating before opening app
-        runCatching {
-            activeNotifications?.forEach { sbn ->
-                if (MapsNavigationParser.isGoogleMapsNavigation(sbn)) {
-                    handleNotification(sbn)
-                }
+    private val refreshReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_SCAN_ACTIVE_MAPS) {
+                scanActiveNotifications(manualTrigger = true)
             }
         }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        prefs = BridgePreferences(applicationContext)
+        dispatcher = WatchNotificationDispatcher(applicationContext)
+
+        val intentFilter = IntentFilter(ACTION_SCAN_ACTIVE_MAPS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(refreshReceiver, intentFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(refreshReceiver, intentFilter)
+        }
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(refreshReceiver) }
+        NavigationStateBus.onServiceConnectionChanged(false)
+        super.onDestroy()
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        NavigationStateBus.onServiceConnectionChanged(true)
+        NavigationStateBus.onDiagnostic("Dịch vụ đọc thông báo đã kết nối.")
+        scanActiveNotifications(manualTrigger = false)
+    }
+
+    override fun onListenerDisconnected() {
+        NavigationStateBus.onServiceConnectionChanged(false)
+        NavigationStateBus.onDiagnostic("Dịch vụ đọc thông báo bị ngắt kết nối.")
+        super.onListenerDisconnected()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        if (!MapsNavigationParser.isGoogleMapsNavigation(sbn)) return
+        if (!MapsNavigationParser.isSupportedMapsPackage(sbn.packageName)) return
         handleNotification(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        if (sbn.packageName != MapsNavigationParser.GOOGLE_MAPS_PACKAGE) return
+        if (!MapsNavigationParser.isSupportedMapsPackage(sbn.packageName)) return
 
         val stillNavigating = runCatching {
-            activeNotifications?.any { MapsNavigationParser.isGoogleMapsNavigation(it) } == true
+            activeNotifications?.any { MapsNavigationParser.parse(applicationContext, it) != null } == true
         }.getOrDefault(false)
 
         if (!stillNavigating) {
             filter.reset()
             NavigationStateBus.onNavigationStopped()
+            NavigationStateBus.onDiagnostic("Google Maps đã dừng dẫn đường.")
             if (prefs.autoClearOnStop) {
                 dispatcher.clearActiveNotifications()
             }
         }
     }
 
-    private fun handleNotification(sbn: StatusBarNotification) {
-        val instruction = MapsNavigationParser.parse(applicationContext, sbn) ?: return
+    private fun scanActiveNotifications(manualTrigger: Boolean) {
+        val currentActive = runCatching { activeNotifications }.getOrNull()
+        if (currentActive == null) {
+            NavigationStateBus.onDiagnostic("Không đọc được activeNotifications (service chưa bind).")
+            return
+        }
+
+        val mapsNotifications = currentActive.filter { MapsNavigationParser.isSupportedMapsPackage(it.packageName) }
+        if (mapsNotifications.isEmpty()) {
+            if (manualTrigger) {
+                NavigationStateBus.onDiagnostic(
+                    "Đang thấy ${currentActive.size} thông báo nhưng KHÔNG có Google Maps. Hãy bấm 'Bắt đầu' (Start) dẫn đường trên Google Maps và đảm bảo đã bật Thông báo cho Google Maps."
+                )
+            }
+            return
+        }
+
+        var parsedAny = false
+        for (sbn in mapsNotifications) {
+            if (handleNotification(sbn)) {
+                parsedAny = true
+            }
+        }
+        if (!parsedAny && manualTrigger) {
+            val desc = MapsNavigationParser.describeForDiagnostics(applicationContext, mapsNotifications.first())
+            NavigationStateBus.onDiagnostic("Thấy thông báo Maps nhưng chưa nhận diện được chỉ đường: $desc")
+        }
+    }
+
+    private fun handleNotification(sbn: StatusBarNotification): Boolean {
+        val desc = MapsNavigationParser.describeForDiagnostics(applicationContext, sbn)
+        val instruction = MapsNavigationParser.parse(applicationContext, sbn)
+        if (instruction == null) {
+            NavigationStateBus.onDiagnostic("Bỏ qua thông báo Maps không phải dẫn đường: $desc")
+            return false
+        }
+
+        NavigationStateBus.onDiagnostic("Đã đọc Google Maps: ${instruction.formatWatchTitle()} | ${instruction.primaryText}")
         NavigationStateBus.onNavigationUpdate(instruction)
 
-        if (!prefs.isBridgeEnabled) return
+        if (!prefs.isBridgeEnabled) return true
 
         val decision = filter.evaluate(
             current = instruction,
@@ -81,5 +145,10 @@ class MapsNotificationListenerService : NotificationListenerService() {
                 )
             }
         }
+        return true
+    }
+
+    companion object {
+        const val ACTION_SCAN_ACTIVE_MAPS = "com.navwatch.bridge.ACTION_SCAN_ACTIVE_MAPS"
     }
 }

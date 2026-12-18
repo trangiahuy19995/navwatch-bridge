@@ -11,16 +11,30 @@ import java.util.Locale
 
 object NavigationStateBus {
 
+    private val _isServiceConnected = MutableStateFlow(false)
+    val isServiceConnected: StateFlow<Boolean> = _isServiceConnected.asStateFlow()
+
     private val _isNavigating = MutableStateFlow(false)
     val isNavigating: StateFlow<Boolean> = _isNavigating.asStateFlow()
 
     private val _currentInstruction = MutableStateFlow<NavigationInstruction?>(null)
     val currentInstruction: StateFlow<NavigationInstruction?> = _currentInstruction.asStateFlow()
 
+    private val _diagnosticText = MutableStateFlow("Chưa nhận sự kiện nào từ Google Maps.")
+    val diagnosticText: StateFlow<String> = _diagnosticText.asStateFlow()
+
     private val _logs = MutableStateFlow<List<RelayLogEntry>>(emptyList())
     val logs: StateFlow<List<RelayLogEntry>> = _logs.asStateFlow()
 
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+
+    fun onServiceConnectionChanged(connected: Boolean) {
+        _isServiceConnected.value = connected
+    }
+
+    fun onDiagnostic(message: String) {
+        _diagnosticText.value = "${timeFormat.format(Date())} • $message"
+    }
 
     fun onNavigationUpdate(instruction: NavigationInstruction) {
         _isNavigating.value = true

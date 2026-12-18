@@ -15,6 +15,9 @@ import kotlin.math.roundToInt
 object MapsNavigationParser {
 
     const val GOOGLE_MAPS_PACKAGE = "com.google.android.apps.maps"
+    const val GOOGLE_MAPS_GO_PACKAGE = "com.google.android.apps.mapslite"
+
+    private val supportedPackages = setOf(GOOGLE_MAPS_PACKAGE, GOOGLE_MAPS_GO_PACKAGE)
 
     private val distanceRegex = Regex(
         """(\d+(?:[.,]\d+)?)\s*(km|mét|m|mi|dặm|ft)\b""",
@@ -26,8 +29,17 @@ object MapsNavigationParser {
         RegexOption.IGNORE_CASE
     )
 
-    fun isGoogleMapsNavigation(sbn: StatusBarNotification): Boolean {
-        if (sbn.packageName != GOOGLE_MAPS_PACKAGE) return false
+    private val nonNavKeywords = listOf(
+        "offline map", "bản đồ ngoại tuyến", "downloading", "đang tải xuống",
+        "timeline", "dòng thời gian", "upload", "đang tải lên"
+    )
+
+    fun isSupportedMapsPackage(packageName: String?): Boolean {
+        return packageName != null && packageName in supportedPackages
+    }
+
+    fun isGoogleMapsNavigation(sbn: StatusBarNotification, extractedLines: List<String> = emptyList()): Boolean {
+        if (!isSupportedMapsPackage(sbn.packageName)) return false
         val notification = sbn.notification ?: return false
 
         if (notification.category == Notification.CATEGORY_NAVIGATION) {
@@ -35,24 +47,44 @@ object MapsNavigationParser {
         }
 
         val channelId = notification.channelId.orEmpty().lowercase()
-        if (channelId.contains("nav") || channelId.contains("direction")) {
+        if (channelId.contains("nav") ||
+            channelId.contains("direction") ||
+            channelId.contains("route") ||
+            channelId.contains("driving")
+        ) {
             return true
         }
 
         if (sbn.isOngoing) {
-            val extras = notification.extras
-            val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-            val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-            val sub = extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
-            val combined = "$title $text $sub"
-            return distanceRegex.containsMatchIn(combined) || etaRegex.containsMatchIn(combined)
+            val combined = buildString {
+                val extras = notification.extras
+                append(extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty())
+                append(' ')
+                append(extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty())
+                append(' ')
+                append(extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty())
+                append(' ')
+                append(extractedLines.joinToString(" "))
+            }.lowercase()
+
+            if (nonNavKeywords.any { combined.contains(it) }) {
+                return false
+            }
+            if (distanceRegex.containsMatchIn(combined) ||
+                etaRegex.containsMatchIn(combined) ||
+                detectDirection(combined) != ManeuverDirection.UNKNOWN
+            ) {
+                return true
+            }
+            // Google Maps ongoing notification during active guidance often holds custom RemoteViews
+            return extractedLines.isNotEmpty()
         }
 
         return false
     }
 
     fun parse(context: Context, sbn: StatusBarNotification, nowMs: Long = System.currentTimeMillis()): NavigationInstruction? {
-        if (!isGoogleMapsNavigation(sbn)) return null
+        if (!isSupportedMapsPackage(sbn.packageName)) return null
         val notification = sbn.notification ?: return null
         val extras = notification.extras
 
@@ -60,11 +92,23 @@ object MapsNavigationParser {
         val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
         val subText = extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim()
         val bigText = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
+        val infoText = extras?.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString()?.trim()
+        val titleBig = extras?.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()?.trim()
+        val textLines = extras?.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.mapNotNull { it?.toString()?.trim() }
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
 
-        val remoteTexts = if (title.isNullOrBlank() || text.isNullOrBlank()) {
-            extractRemoteViewTexts(context, notification)
-        } else {
-            emptyList()
+        val remoteTexts = extractRemoteViewTexts(context, sbn.packageName, notification)
+        val allExtraLines = buildList {
+            titleBig?.takeIf { it.isNotBlank() }?.let(::add)
+            infoText?.takeIf { it.isNotBlank() }?.let(::add)
+            addAll(textLines)
+            addAll(remoteTexts)
+        }.distinct()
+
+        if (!isGoogleMapsNavigation(sbn, allExtraLines)) {
+            return null
         }
 
         return parseFromTexts(
@@ -72,9 +116,19 @@ object MapsNavigationParser {
             text = text,
             subText = subText,
             bigText = bigText,
-            extraLines = remoteTexts,
+            extraLines = allExtraLines,
             nowMs = nowMs
         )
+    }
+
+    fun describeForDiagnostics(context: Context, sbn: StatusBarNotification): String {
+        val n = sbn.notification
+        val extras = n?.extras
+        val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val sub = extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
+        val rvTexts = if (n != null) extractRemoteViewTexts(context, sbn.packageName, n) else emptyList()
+        return "pkg=${sbn.packageName}, ch=${n?.channelId}, cat=${n?.category}, ongoing=${sbn.isOngoing}, title='$title', text='$text', sub='$sub', rv=${rvTexts.take(4)}"
     }
 
     /**
@@ -101,12 +155,12 @@ object MapsNavigationParser {
         val joinedAll = candidates.joinToString(" | ")
         val direction = detectDirection(joinedAll)
 
-        // Find distance token (prefer title or first line containing a distance)
+        // Find distance token (prefer line without ETA bullet summary)
         var distanceText = ""
         var distanceMeters: Int? = null
         for (line in candidates) {
             val match = distanceRegex.find(line)
-            if (match != null && !etaRegex.containsMatchIn(line).and(line.contains("•"))) {
+            if (match != null && !(etaRegex.containsMatchIn(line) && line.contains("•"))) {
                 distanceText = match.value.trim()
                 distanceMeters = toMeters(match.groupValues[1], match.groupValues[2])
                 break
@@ -120,10 +174,11 @@ object MapsNavigationParser {
             }
         }
 
-        // Find ETA / remaining trip summary (often in subText or a line containing time/bullet)
-        val etaLine = listOfNotNull(subText, candidates.lastOrNull { it != title && etaRegex.containsMatchIn(it) })
-            .firstOrNull { it.isNotBlank() }
-            .orEmpty()
+        // Find ETA / remaining trip summary
+        val etaLine = listOfNotNull(
+            subText?.takeIf { it.isNotBlank() },
+            candidates.lastOrNull { it != title && etaRegex.containsMatchIn(it) }
+        ).firstOrNull().orEmpty()
 
         // Find primary street / maneuver instruction (exclude pure distance or pure ETA lines)
         val primaryLine = candidates.firstOrNull { line ->
@@ -159,15 +214,15 @@ object MapsNavigationParser {
                 ManeuverDirection.SLIGHT_RIGHT
             text.containsAny("chếch sang trái", "chếch trái", "slight left", "keep left", "bear left") ->
                 ManeuverDirection.SLIGHT_LEFT
-            text.containsAny("rẽ phải", "sang phải", "turn right", "right onto", "right toward") ->
+            text.containsAny("rẽ phải", "sang phải", "quẹo phải", "turn right", "right onto", "right toward") ->
                 ManeuverDirection.TURN_RIGHT
-            text.containsAny("rẽ trái", "sang trái", "turn left", "left onto", "left toward") ->
+            text.containsAny("rẽ trái", "sang trái", "quẹo trái", "turn left", "left onto", "left toward") ->
                 ManeuverDirection.TURN_LEFT
             text.containsAny("nhập làn", "lối ra", "merge", "take exit", "exit onto", "ramp") ->
                 ManeuverDirection.MERGE_EXIT
             text.containsAny("đến nơi", "điểm đến", "sắp tới", "arrived", "arrive", "destination") ->
                 ManeuverDirection.ARRIVE
-            text.containsAny("đi thẳng", "tiếp tục", "continue", "straight", "head ") ->
+            text.containsAny("đi thẳng", "tiếp tục", "continue", "straight", "head ", "về hướng") ->
                 ManeuverDirection.STRAIGHT
             else -> ManeuverDirection.UNKNOWN
         }
@@ -201,24 +256,77 @@ object MapsNavigationParser {
         return needles.any { this.contains(it) }
     }
 
-    private fun extractRemoteViewTexts(context: Context, notification: Notification): List<String> {
-        val result = mutableListOf<String>()
-        val viewsToInspect: List<RemoteViews?> = listOf(notification.bigContentView, notification.contentView)
+    @Suppress("DEPRECATION")
+    private fun extractRemoteViewTexts(
+        context: Context,
+        packageName: String,
+        notification: Notification
+    ): List<String> {
+        val result = linkedSetOf<String>()
+        val viewsToInspect: List<RemoteViews?> = listOf(
+            notification.bigContentView,
+            notification.contentView,
+            notification.headsUpContentView
+        )
+
+        val packageContext = runCatching {
+            context.createPackageContext(packageName, Context.CONTEXT_IGNORE_SECURITY)
+        }.getOrDefault(context)
+
         for (remoteViews in viewsToInspect) {
             if (remoteViews == null) continue
-            try {
-                val container = FrameLayout(context)
-                val appliedView = remoteViews.apply(context, container)
+
+            // Strategy 1: Standard RemoteViews inflation with Google Maps package context
+            runCatching {
+                val container = FrameLayout(packageContext)
+                val appliedView = remoteViews.apply(packageContext, container)
                 collectTextViews(appliedView, result)
-                if (result.isNotEmpty()) break
-            } catch (_: Throwable) {
-                // Ignore OEM/RemoteViews inflation incompatibilities gracefully
+            }
+
+            // Strategy 2: Reflect mActions directly (works even if OEM blocks layout inflation)
+            if (result.isEmpty()) {
+                extractViaActionsReflection(remoteViews, result)
             }
         }
-        return result
+        return result.toList()
     }
 
-    private fun collectTextViews(view: View, out: MutableList<String>) {
+    private fun extractViaActionsReflection(remoteViews: RemoteViews, out: MutableSet<String>) {
+        runCatching {
+            val actionsField = findField(remoteViews.javaClass, "mActions") ?: return
+            actionsField.isAccessible = true
+            val actions = actionsField.get(remoteViews) as? List<*> ?: return
+            for (action in actions) {
+                if (action == null) continue
+                val methodName = runCatching {
+                    findField(action.javaClass, "methodName")?.apply { isAccessible = true }?.get(action) as? String
+                }.getOrNull()
+                if (methodName != null && methodName != "setText" && methodName != "setContentDescription") {
+                    continue
+                }
+                val valueField = findField(action.javaClass, "value") ?: continue
+                valueField.isAccessible = true
+                val rawValue = valueField.get(action)
+                if (rawValue is CharSequence) {
+                    val str = rawValue.toString().trim()
+                    if (str.isNotBlank()) {
+                        out.add(str)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun findField(clazz: Class<*>, name: String): java.lang.reflect.Field? {
+        var current: Class<*>? = clazz
+        while (current != null) {
+            runCatching { return current.getDeclaredField(name) }
+            current = current.superclass
+        }
+        return null
+    }
+
+    private fun collectTextViews(view: View, out: MutableSet<String>) {
         if (view is TextView) {
             val content = view.text?.toString()?.trim().orEmpty()
             if (content.isNotBlank()) {
